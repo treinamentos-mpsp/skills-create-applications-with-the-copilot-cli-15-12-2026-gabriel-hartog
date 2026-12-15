@@ -1,7 +1,42 @@
 #!/usr/bin/env node
 'use strict';
 
-// Supported operations: addition, subtraction, multiplication, and division.
+// Supported operations: addition, subtraction, multiplication, division,
+// modulo, power (exponentiation), and squareRoot.
+function validateFiniteNumbers(...values) {
+  if (!values.every(Number.isFinite)) {
+    throw new Error('Operands must be valid numbers.');
+  }
+}
+
+function modulo(a, b) {
+  validateFiniteNumbers(a, b);
+  if (b === 0) {
+    throw new Error('Modulo by zero is not allowed.');
+  }
+
+  return a % b;
+}
+
+function power(base, exponent) {
+  validateFiniteNumbers(base, exponent);
+  const result = base ** exponent;
+  if (Number.isNaN(result)) {
+    throw new Error('Power result is not a real number.');
+  }
+
+  return result;
+}
+
+function squareRoot(n) {
+  validateFiniteNumbers(n);
+  if (n < 0) {
+    throw new Error('Square root of a negative number is not allowed.');
+  }
+
+  return Math.sqrt(n);
+}
+
 const operations = {
   addition: (first, second) => first + second,
   subtraction: (first, second) => first - second,
@@ -13,35 +48,43 @@ const operations = {
 
     return first / second;
   },
+  modulo,
+  power,
+  squareRoot,
 };
 
-function calculate(operation, first, second) {
+function calculate(operation, ...operands) {
   if (!Object.prototype.hasOwnProperty.call(operations, operation)) {
     throw new Error(
-      `Unsupported operation "${operation}". Use addition, subtraction, multiplication, or division.`,
+      `Unsupported operation "${operation}". Use addition, subtraction, multiplication, division, modulo, power, or squareRoot.`,
     );
   }
 
-  if (!Number.isFinite(first) || !Number.isFinite(second)) {
-    throw new Error('Both operands must be valid numbers.');
+  const expectedOperands = operation === 'squareRoot' ? 1 : 2;
+  if (operands.length !== expectedOperands) {
+    throw new Error(
+      `Operation "${operation}" expects ${expectedOperands} operand${expectedOperands === 1 ? '' : 's'}.`,
+    );
   }
 
-  return operations[operation](first, second);
+  validateFiniteNumbers(...operands);
+  return operations[operation](...operands);
 }
 
 function main(args) {
-  if (args.length !== 3) {
+  if (args.length === 0) {
     throw new Error(
-      'Usage: node src/calculator.js <addition|subtraction|multiplication|division> <first-number> <second-number>',
+      'Usage: node src/calculator.js <addition|subtraction|multiplication|division|modulo|power> <first-number> <second-number>\n' +
+        '       node src/calculator.js squareRoot <number>',
     );
   }
 
-  const [operation, firstInput, secondInput] = args;
-  if (firstInput.trim() === '' || secondInput.trim() === '') {
-    throw new Error('Both operands must be valid numbers.');
+  const [operation, ...inputs] = args;
+  if (inputs.some((input) => input.trim() === '')) {
+    throw new Error('Operands must be valid numbers.');
   }
 
-  const result = calculate(operation, Number(firstInput), Number(secondInput));
+  const result = calculate(operation, ...inputs.map(Number));
   console.log(result);
 }
 
@@ -54,4 +97,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { calculate };
+module.exports = { calculate, modulo, power, squareRoot };

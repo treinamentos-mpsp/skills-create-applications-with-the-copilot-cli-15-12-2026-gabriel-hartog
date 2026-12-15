@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { test } = require('node:test');
-const { calculate } = require('../calculator');
+const { calculate, modulo, power, squareRoot } = require('../calculator');
 
 const calculatorPath = path.join(__dirname, '..', 'calculator.js');
 
@@ -39,9 +39,38 @@ test('rejects division by positive or negative zero', () => {
 });
 
 test('rejects unsupported operations and non-finite operands', () => {
-  assert.throws(() => calculate('modulo', 5, 2), /Unsupported operation/);
+  assert.throws(() => calculate('unknown', 5, 2), /Unsupported operation/);
   assert.throws(() => calculate('addition', Number.NaN, 2), /valid numbers/);
   assert.throws(() => calculate('addition', 2, Number.POSITIVE_INFINITY), /valid numbers/);
+});
+
+test('calculates modulo and rejects a zero divisor', () => {
+  assert.equal(modulo(5, 2), 1);
+  assert.equal(calculate('modulo', -5, 2), -1);
+  assert.throws(() => modulo(5, 0), /Modulo by zero/);
+  assert.throws(() => modulo(Number.NaN, 2), /valid numbers/);
+});
+
+test('calculates powers and rejects results that are not real numbers', () => {
+  assert.equal(power(2, 3), 8);
+  assert.equal(calculate('power', 2, -2), 0.25);
+  assert.equal(power(-2, 3), -8);
+  assert.throws(() => power(-2, 0.5), /not a real number/);
+  assert.throws(() => power(2, Number.POSITIVE_INFINITY), /valid numbers/);
+});
+
+test('calculates square roots and rejects negative or non-finite values', () => {
+  assert.equal(squareRoot(0), 0);
+  assert.equal(squareRoot(16), 4);
+  assert.equal(squareRoot(81), 9);
+  assert.equal(calculate('squareRoot', 2), Math.sqrt(2));
+  assert.throws(() => squareRoot(-1), /negative number/);
+  assert.throws(() => squareRoot(Number.NaN), /valid numbers/);
+});
+
+test('requires the correct number of operands for each operation', () => {
+  assert.throws(() => calculate('addition', 2), /expects 2 operands/);
+  assert.throws(() => calculate('squareRoot', 4, 2), /expects 1 operand/);
 });
 
 test('CLI prints the result for a valid calculation', () => {
@@ -52,6 +81,32 @@ test('CLI prints the result for a valid calculation', () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '5\n');
   assert.equal(result.stderr, '');
+
+  const squareRootResult = spawnSync(
+    process.execPath,
+    [calculatorPath, 'squareRoot', '81'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(squareRootResult.status, 0);
+  assert.equal(squareRootResult.stdout, '9\n');
+});
+
+test('CLI runs the extended-operation examples shown in the image', () => {
+  const examples = [
+    { args: ['modulo', '5', '2'], expected: '1\n' },
+    { args: ['power', '2', '3'], expected: '8\n' },
+    { args: ['squareRoot', '16'], expected: '4\n' },
+  ];
+
+  for (const { args, expected } of examples) {
+    const result = spawnSync(process.execPath, [calculatorPath, ...args], {
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 0, `${args.join(' ')} should succeed`);
+    assert.equal(result.stdout, expected);
+    assert.equal(result.stderr, '');
+  }
 });
 
 test('CLI reports invalid arguments and division by zero', () => {
@@ -76,4 +131,12 @@ test('CLI reports invalid arguments and division by zero', () => {
   );
   assert.equal(divisionByZero.status, 1);
   assert.match(divisionByZero.stderr, /Division by zero/);
+
+  const negativeSquareRoot = spawnSync(
+    process.execPath,
+    [calculatorPath, 'squareRoot', '-1'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(negativeSquareRoot.status, 1);
+  assert.match(negativeSquareRoot.stderr, /negative number/);
 });
