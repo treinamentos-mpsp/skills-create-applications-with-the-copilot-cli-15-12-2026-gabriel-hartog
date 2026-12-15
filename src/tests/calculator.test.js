@@ -38,8 +38,33 @@ test('rejects division by positive or negative zero', () => {
   assert.throws(() => calculate('division', 1, -0), /Division by zero/);
 });
 
+test('calculates modulo and rejects a zero divisor', () => {
+  assert.equal(calculate('modulo', 7, 3), 1);
+  assert.equal(calculate('modulo', -7, 3), -1);
+  assert.equal(calculate('modulo', 5.5, 2), 1.5);
+  assert.throws(() => calculate('modulo', 1, 0), /Modulo by zero/);
+  assert.throws(() => calculate('modulo', 1, -0), /Modulo by zero/);
+});
+
+test('calculates exponentiation and rejects non-real or non-finite results', () => {
+  assert.equal(calculate('exponentiation', 2, 3), 8);
+  assert.equal(calculate('exponentiation', 4, -0.5), 0.5);
+  assert.throws(() => calculate('exponentiation', -1, 0.5), /finite real number/);
+  assert.throws(() => calculate('exponentiation', 0, -1), /finite real number/);
+  assert.throws(() => calculate('exponentiation', 10, 1000), /finite real number/);
+});
+
+test('calculates square roots and rejects negative or invalid operands', () => {
+  assert.equal(calculate('squareRoot', 9), 3);
+  assert.equal(calculate('squareRoot', 0), 0);
+  assert.equal(calculate('squareRoot', 2), Math.sqrt(2));
+  assert.throws(() => calculate('squareRoot', -1), /negative number/);
+  assert.throws(() => calculate('squareRoot', Number.NaN), /valid numbers/);
+  assert.throws(() => calculate('squareRoot', Number.POSITIVE_INFINITY), /valid numbers/);
+});
+
 test('rejects unsupported operations and non-finite operands', () => {
-  assert.throws(() => calculate('modulo', 5, 2), /Unsupported operation/);
+  assert.throws(() => calculate('unknown', 5, 2), /Unsupported operation/);
   assert.throws(() => calculate('addition', Number.NaN, 2), /valid numbers/);
   assert.throws(() => calculate('addition', 2, Number.POSITIVE_INFINITY), /valid numbers/);
 });
@@ -52,6 +77,33 @@ test('CLI prints the result for a valid calculation', () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '5\n');
   assert.equal(result.stderr, '');
+});
+
+test('CLI supports the new operations and reports their errors', () => {
+  for (const [args, output] of [
+    [['modulo', '7', '3'], '1\n'],
+    [['exponentiation', '2', '3'], '8\n'],
+    [['squareRoot', '9'], '3\n'],
+  ]) {
+    const result = spawnSync(process.execPath, [calculatorPath, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, output);
+    assert.equal(result.stderr, '');
+  }
+
+  for (const [args, message] of [
+    [['modulo', '7', '0'], /Modulo by zero/],
+    [['exponentiation', '-1', '0.5'], /finite real number/],
+    [['squareRoot', '-1'], /negative number/],
+    [['squareRoot', ''], /valid numbers/],
+    [['squareRoot'], /Usage:/],
+    [['squareRoot', '9', '2'], /Usage:/],
+  ]) {
+    const result = spawnSync(process.execPath, [calculatorPath, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, message);
+  }
 });
 
 test('CLI reports invalid arguments and division by zero', () => {
